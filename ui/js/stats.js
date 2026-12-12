@@ -40,7 +40,6 @@ function resource_add(ename) {
   var layout = {
     margin: {t:0,r:0,b:0,l:20},
     height: 200,
-    width: 700,
     yaxis: {
       range: [-5, 105]
     },
@@ -53,6 +52,9 @@ function resource_add(ename) {
   var data = [trace1, trace2];
 
   Plotly.newPlot('resource_utilization_plot_' + iname, data, layout, {displayModeBar: false});
+
+  const plot = $('#resource_utilization_plot_' + iname)[0]
+  new ResizeObserver(()=>{ if (plot.clientWidth > 0) { Plotly.Plots.resize(plot) } }).observe(plot)
 }
 
 function instance_change(d) {

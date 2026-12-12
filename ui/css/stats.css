@@ -62,3 +62,34 @@
 .instances tr.text.even td {
   background-color: var(--x-ui-content-light-background);
 }
+
+.stats_title {
+  overflow-wrap: anywhere;
+}
+.stats_plot {
+  max-width: 700px;
+}
+
+@media (max-width: 45em) {
+  #resources table {
+    margin-left: 0;
+  }
+  .instances, .instances .sub > td > table {
+    width: 100%;
+  }
+  .instances .text {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 0.4em 0;
+  }
+  .instances tr.text.even {
+    background-color: var(--x-ui-content-light-background);
+  }
+  .instances .name {
+    flex: 1 1 60%;
+    width: auto;
+  }
+  .instances .author {
+    display: none;
+  }
+}

@@ -68,9 +68,11 @@ div.breadcrumb span.crumb:not(:last-child):hover {
 
 form input {
   width: 45em !important;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
-ui-dialogue { max-width: 30em; }
+ui-dialogue { max-width: min(30em, calc(100vw - 2em)); }
 [is="x-ui-"] ui-dialogue input {
   width: 100%;
   box-sizing: border-box;
@@ -135,4 +137,32 @@ tr.contextmenuitem > .contextmenuicon div {
 }
 tr.contextmenuitem > .contextmenuicon i.uidash-icon {
   font-size: 1.2em;
+}
+
+@media (max-width: 45em) {
+  [is="x-ui-"] ui-rest > ui-content > ui-area {
+    padding: 0em 0.5em 0.5em 0.5em;
+  }
+  div.fixed {
+    position: static;
+  }
+  div.breadcrumb span.separator {
+    padding-left: 0.5em;
+    padding-right: 0.5em;
+  }
+  [is="x-ui-"] table.ui-table {
+    width: 100%;
+  }
+  [is="x-ui-"] table.ui-table tbody td {
+    padding: 0.4em 0.5em;
+  }
+  table.ui-table [data-class=name], table.ui-table [data-class=dir] {
+    overflow-wrap: anywhere;
+  }
+  #models :is(th,td):is(:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(7)) {
+    display: none;
+  }
+  #searchresults :is(th,td):is(:nth-child(4),:nth-child(5)) {
+    display: none;
+  }
 }
