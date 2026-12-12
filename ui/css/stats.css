@@ -82,6 +82,18 @@
   #resources table {
     margin-left: 0;
   }
+  #resources table, #resources tbody {
+    display: block;
+  }
+  #resources tr {
+    display: flex;
+    flex-wrap: wrap;
+    padding-bottom: 0.4em;
+  }
+  #resources td:first-child {
+    flex: 0 0 100%;
+    box-sizing: border-box;
+  }
   .instances {
     width: auto;
   }
