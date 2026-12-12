@@ -1,5 +1,6 @@
 var value_count = 100
 var instances_loading = {}
+var resource_times = {}
 
 function resource_update(ename) {
   var iname = ename.replace(/[^a-z0-9A-Z]/g,'-').replace(/-$/,'')
@@ -25,14 +26,20 @@ function resource_add(ename) {
 
   resource_update(ename);
 
+  resource_times[iname] = Array(value_count).fill(null)
+
   var trace1 = {
     y: Array(value_count).fill(0),
+    text: resource_ago(iname),
+    hovertemplate: 'CPU: %{y:.1f}%<br>%{text}<extra></extra>',
     type: 'scatter',
     name: '% CPU'
   };
 
   var trace2 = {
     y: Array(value_count).fill(0),
+    text: resource_ago(iname),
+    hovertemplate: 'Mem Used: %{y:.1f}%<br>%{text}<extra></extra>',
     type: 'scatter',
     name: '% Mem Used'
   };
@@ -181,9 +188,22 @@ function instances_load(ename) {
   })
 }
 
+function resource_ago(iname) {
+  const now = Date.now()
+  return resource_times[iname].map((t)=>{
+    if (t == null) { return 'no data yet' }
+    return Math.round((now - t) / 1000) + 's ago'
+  })
+}
+
 function resource_paint(iname,data,count) {
   count[iname]++;
-  Plotly.extendTraces('resource_utilization_plot_' + iname, {y: [[data.cpu_usage], [(data.mem_total-data.mem_available)/data.mem_total * 100]]}, [0,1], value_count)
+  const plot = $('#resource_utilization_plot_' + iname)[0]
+  const cpu = plot.data[0].y.slice(1).concat(data.cpu_usage)
+  const mem = plot.data[1].y.slice(1).concat((data.mem_total-data.mem_available)/data.mem_total * 100)
+  resource_times[iname] = resource_times[iname].slice(1).concat(Date.now())
+  const ago = resource_ago(iname)
+  Plotly.restyle(plot, {y: [cpu, mem], text: [ago, ago]}, [0,1])
   // Plotly.relayout('resource_utilization_plot_' + iname, {
   //   xaxis: {
   //     range: [count[iname]-value_count,count[iname]],
