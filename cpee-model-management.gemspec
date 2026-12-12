@@ -22,5 +22,5 @@ Gem::Specification.new do |s|
 
   s.add_runtime_dependency 'riddl', '~> 1.0', '>=1.0.24'
   s.add_runtime_dependency 'json', '~> 2.1'
-  s.add_runtime_dependency 'cpee', '~> 2.1', '>= 2.1.114'
+  s.add_runtime_dependency 'cpee', '~> 2.1', '>= 2.1.138'
 end

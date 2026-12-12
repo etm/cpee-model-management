@@ -702,7 +702,6 @@ module CPEE
       end
 
       def self::process(redis,topic,event_name,notification)
-        instancenr = notification['instance']
         content = notification['content']
         attr = content['attributes']
         engine = notification['cpee']
@@ -710,22 +709,18 @@ module CPEE
         prefix = File.join(engine,notification['instance-uuid'].to_s)
 
         if topic == 'state'  && event_name == 'change'
-          if %w{abandoned finished}.include?(content['state'])
+          seq = notification['seq'].to_i
+          if seq > 0
+            return if seq <= redis.get(File.join(prefix,'seq')).to_i
+            redis.set(File.join(prefix,'seq'),seq,ex: %w{abandoned finished purged}.include?(content['state']) ? 86400 : nil)
+          end
+          if %w{abandoned finished purged}.include?(content['state'])
             parent = redis.get(File.join(prefix,'parent'))
-            oldstate = redis.get(File.join(prefix,'state'))
             children = redis.lrange(File.join(prefix,'children'),0,-1)
             redis.multi do |multi|
-              multi.decr(File.join(engine,oldstate)) rescue nil
-              multi.incr(File.join(engine,'total_' + content['state']))
+              multi.incr(File.join(engine,'total_' + content['state'])) unless content['state'] == 'purged'
               multi.lrem(File.join(engine,'instances'),0,notification['instance-uuid'])
-              multi.del(File.join(prefix,'instance-url'))
-              multi.del(File.join(prefix,'author'))
-              multi.del(File.join(prefix,'path'))
-              multi.del(File.join(prefix,'name'))
-              multi.del(File.join(prefix,'state'))
-              multi.del(File.join(prefix,'cpu'))
-              multi.del(File.join(prefix,'mem'))
-              multi.del(File.join(prefix,'time'))
+              multi.del(%w{instance-url author path name state cpu mem time children parent}.map{ |k| File.join(prefix,k) })
               children.each do |child|
                 if parent
                   multi.set(File.join(engine,child,'parent'),parent)
@@ -733,18 +728,16 @@ module CPEE
                   multi.del(File.join(engine,child,'parent'))
                 end
               end
-              multi.del(File.join(prefix,'children'))
-              multi.del(File.join(prefix,'parent'))
               if parent
                 multi.lrem(File.join(engine,parent,'children'),0,notification['instance-uuid'].to_s)
               end
             end
-          elsif %w{ready}.include?(content['state'])
-            exi = true if redis.lrange(File.join(engine,'instances'),0,-1).include?(notification['instance-uuid'])
+          elsif %w{ready running stopping stopped}.include?(content['state'])
+            oldstate = redis.get(File.join(prefix,'state'))
+            listed = redis.lpos(File.join(engine,'instances'),notification['instance-uuid'])
             redis.multi do |multi|
-              unless exi
+              unless listed
                 multi.incr(File.join(engine,'total_created'))
-                multi.incr(File.join(engine,'ready'))
                 multi.rpush(File.join(engine,'instances'),notification['instance-uuid'])
               end
               multi.set(File.join(prefix,'instance-url'),notification['instance-url'])
@@ -752,37 +745,11 @@ module CPEE
               multi.set(File.join(prefix,'state'),content['state'])
               multi.set(File.join(prefix,'path'),File.join(attr['design_dir'],attr['info']+'.xml')) unless attr['design_dir'].nil? || attr['info'].nil?
               multi.set(File.join(prefix,'name'),attr['info'])
-              multi.set(File.join(prefix,'cpu'),0)
-              multi.set(File.join(prefix,'mem'),0)
-              multi.set(File.join(prefix,'time'),Time.now.to_i)
-            end
-          elsif %w{stopping}.include?(content['state'])
-            unless redis.get(File.join(prefix,'state')) == "stopped" # if stopped arrives before stopping, we have a wrong state. We want to avoid this.
-              redis.multi do |multi|
-                multi.set(File.join(prefix,'state'),content['state'])
-                multi.set(File.join(prefix,'time'),Time.now.to_i)
-              end
-            end
-          elsif %w{stopped}.include?(content['state'])
-            oldstate = redis.get(File.join(prefix,'state'))
-            if oldstate && oldstate != 'stopped' # stopped can be repeated when reloading instance, any other state before is either fine or can not happen
-              redis.multi do |multi|
-                multi.decr(File.join(engine,'running'))
-                multi.incr(File.join(engine,'stopped'))
-                multi.set(File.join(prefix,'state'),content['state'])
+              multi.set(File.join(prefix,'time'),Time.now.to_i) if content['state'] == 'ready' || content['state'] != oldstate
+              if !listed || %w{ready stopped}.include?(content['state'])
                 multi.set(File.join(prefix,'cpu'),0)
                 multi.set(File.join(prefix,'mem'),0)
-                multi.set(File.join(prefix,'time'),Time.now.to_i)
               end
-            end
-          elsif %w{running}.include?(content['state'])
-            oldstate = redis.get(File.join(prefix,'state'))
-            redis.multi do |multi|
-              multi.decr(File.join(engine,oldstate)) rescue nil
-              multi.incr(File.join(engine,'running'))
-              multi.set(File.join(prefix,'name'),attr['info'])
-              multi.set(File.join(prefix,'state'),content['state'])
-              multi.set(File.join(prefix,'time'),Time.now.to_i)
             end
           end
 
@@ -813,6 +780,9 @@ module CPEE
           )
           redis.publish 'forward', JSON::generate(:topic => 'state', :event => 'change', :engine => engine, :uuid => content['received']['CPEE-INSTANCE-UUID'], :url => url, :author => author, :path => path.to_s, :name => name, :state => state, :time => time, :parent => parent.to_s)
         elsif topic == 'status'  && event_name == 'resource_utilization'
+          state, seq = redis.mget(File.join(prefix,'state'),File.join(prefix,'seq'))
+          return if state.nil? && seq
+          process redis, 'state', 'change', notification.merge('seq' => 0, 'content' => content.merge('state' => 'running')) if state.nil?
           redis.multi do |multi|
             multi.set(File.join(prefix,'name'),attr['info'])
             multi.set(File.join(prefix,'cpu'),content['utime'] + content['stime'])
@@ -838,12 +808,14 @@ module CPEE
         res = redis.mapped_mget(
           File.join(engine,'total_created'),
           File.join(engine,'total_finished'),
-          File.join(engine,'total_abandoned'),
-          File.join(engine,'ready'),
-          File.join(engine,'stopped'),
-          File.join(engine,'running')
+          File.join(engine,'total_abandoned')
         ).transform_keys{ |k| File.basename(k) }.transform_values(&:to_i)
-        Riddl::Parameter::Complex.new('stats','application/json',JSON::pretty_generate(res || []))
+        instances = redis.lrange(File.join(engine,'instances'),0,-1)
+        states = instances.empty? ? [] : redis.mget(instances.map{ |i| File.join(engine,i,'state') })
+        res['ready'] = states.count('ready')
+        res['stopped'] = states.count('stopped')
+        res['running'] = states.count('running') + states.count('stopping')
+        Riddl::Parameter::Complex.new('stats','application/json',JSON::pretty_generate(res))
       end
     end #}}}
     class InstancesGet < Riddl::Implementation #{{{
