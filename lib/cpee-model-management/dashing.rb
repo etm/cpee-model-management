@@ -22,9 +22,15 @@ Riddl::Server.new(File.join(__dir__,'dashing.xml'), options) do |opts|
 
   startup do
     CPEE::redis_connect opts, 'Server Main'
+    opts[:queue] = Queue.new
+    opts[:worker] = CPEE::ModelManagement::StatReceive::work(opts[:redis],opts[:queue])
+  end
+  shutdown do
+    opts[:queue].close
+    opts[:worker].join
   end
 
   interface 'events' do
-    run CPEE::ModelManagement::StatReceive, opts[:redis], opts[:stat_receivers] if post 'event'
+    run CPEE::ModelManagement::StatReceive, opts[:queue] if post 'event'
   end
 end.loop!

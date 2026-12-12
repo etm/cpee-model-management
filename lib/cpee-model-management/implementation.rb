@@ -673,10 +673,24 @@ module CPEE
 
     class StatReceive < Riddl::Implementation #{{{
       def response
-        redis         = @a[0]
-        topic         = @p[1].value
-        event_name    = @p[2].value
-        notification  = JSON.parse(@p[3].value.read)
+        @a[0] << [@p[1].value, @p[2].value, @p[3].value.read]
+        nil
+      end
+
+      def self::work(redis,queue)
+        Thread.new do
+          while event = queue.pop
+            begin
+              process redis, *event
+            rescue => e
+              warn "#{event[0]}/#{event[1]} failed: #{e.message}"
+            end
+          end
+        end
+      end
+
+      def self::process(redis,topic,event_name,payload)
+        notification = JSON.parse(payload)
 
         instancenr = notification['instance']
         content = notification['content']
