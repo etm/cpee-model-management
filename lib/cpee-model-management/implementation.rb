@@ -679,19 +679,29 @@ module CPEE
 
       def self::work(redis,queue)
         Thread.new do
+          resources = {}
+          updated = Time.now
           while event = queue.pop
-            begin
-              process redis, *event
-            rescue => e
-              warn "#{event[0]}/#{event[1]} failed: #{e.message}"
+            topic, event_name, payload = event
+            notification = JSON.parse(payload).to_h rescue next
+            if event_name == 'resource_utilization'
+              resources[[topic,notification['cpee'],notification['instance-uuid']]] = notification
+            else
+              resources.delete(['status',notification['cpee'],notification['instance-uuid']]) if topic == 'state'
+              process redis, topic, event_name, notification rescue nil
+            end
+            if queue.empty? || Time.now - updated >= 5
+              resources.each do |(rtopic,_,_),notification|
+                process redis, rtopic, 'resource_utilization', notification rescue nil
+              end
+              resources.clear
+              updated = Time.now
             end
           end
         end
       end
 
-      def self::process(redis,topic,event_name,payload)
-        notification = JSON.parse(payload)
-
+      def self::process(redis,topic,event_name,notification)
         instancenr = notification['instance']
         content = notification['content']
         attr = content['attributes']
