@@ -712,7 +712,7 @@ module CPEE
           seq = notification['seq'].to_i
           if seq > 0
             return if seq <= redis.get(File.join(prefix,'seq')).to_i
-            redis.set(File.join(prefix,'seq'),seq,ex: %w{abandoned finished purged}.include?(content['state']) ? 86400 : nil)
+            redis.set(File.join(prefix,'seq'),seq)
           end
           if %w{abandoned finished purged}.include?(content['state'])
             parent = redis.get(File.join(prefix,'parent'))
@@ -720,6 +720,7 @@ module CPEE
             redis.multi do |multi|
               multi.incr(File.join(engine,'total_' + content['state'])) unless content['state'] == 'purged'
               multi.lrem(File.join(engine,'instances'),0,notification['instance-uuid'])
+              multi.expire(File.join(prefix,'seq'),86400)
               multi.del(%w{instance-url author path name state cpu mem time children parent}.map{ |k| File.join(prefix,k) })
               children.each do |child|
                 if parent
@@ -778,7 +779,7 @@ module CPEE
             File.join(prefix,'time'),
             File.join(prefix,'parent')
           )
-          redis.publish 'forward', JSON::generate(:topic => 'state', :event => 'change', :engine => engine, :uuid => content['received']['CPEE-INSTANCE-UUID'], :url => url, :author => author, :path => path.to_s, :name => name, :state => state, :time => time, :parent => parent.to_s)
+          redis.publish 'forward', JSON::generate(:topic => 'state', :event => 'change', :engine => engine, :uuid => content['received']['CPEE-INSTANCE-UUID'], :url => url, :author => author, :path => path.to_s, :name => name, :state => state, :time => time, :parent => parent.to_s) if state
         elsif topic == 'status'  && event_name == 'resource_utilization'
           state, seq = redis.mget(File.join(prefix,'state'),File.join(prefix,'seq'))
           return if state.nil? && seq

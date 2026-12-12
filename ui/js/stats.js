@@ -1,4 +1,5 @@
 var value_count = 100
+var instances_loading = {}
 
 function resource_update(ename) {
   var iname = ename.replace(/[^a-z0-9A-Z]/g,'-').replace(/-$/,'')
@@ -18,6 +19,7 @@ function resource_add(ename) {
   $('.stats_title',inode).text($('.stats_title',inode).text() + ename)
   $('.stats_plot',inode).attr('id','resource_utilization_plot_'+iname)
   $('.stats_text',inode).attr('id','resource_utilization_text_'+iname)
+  $('.stats_text',inode).attr('data-engine',ename)
 
   $('#resources').append(inode)
 
@@ -57,30 +59,32 @@ function instance_change(d) {
   const ename = d.engine
   const iname = d.engine.replace(/[^a-z0-9A-Z]/g,'-').replace(/-$/,'')
 
-  if (d.state == "ready") {
-    if ($('[data-id=' + d.uuid + ']').length > 0) {
-      if ($('[data-id=' + d.uuid + ']').attr('data-parent') != parent) {
-        $('[data-id=' + d.uuid + ']').remove()
-        instance_add(iname,d.uuid,d.url,d.name,d.state,d.author,0,0,d.time,d.parent)
-      } else {
-        instance_upd(d.uuid,d.name,d.state,d.author,0,0,d.time,d.parent)
-      }
-    } else {
-      instance_add(iname,d.uuid,d.url,d.name,d.state,d.author,0,0,d.time,d.parent)
-    }
-  } else if (d.state == 'abandoned' || d.state == 'finished') {
+  if (d.state == 'abandoned' || d.state == 'finished' || d.state == 'purged') {
     if ($('tr.sub[data-id=' + d.uuid + '] > td > table > tr').length > 0) {
       $('tr.text[data-id=' + d.uuid + ']').replaceWith($('tr.sub[data-id=' + d.uuid + '] > td > table > tr'))
     }
     $('[data-id=' + d.uuid + ']').remove()
     instances_striping(iname)
+  } else if ($('tr.sub[data-id=' + d.uuid + ']').length == 0) {
+    instance_add(iname,d.uuid,d.url,d.name,d.state,d.author,0,0,d.time,d.parent)
   } else {
     if ($('tr.sub[data-id=' + d.uuid + ']').attr('data-parent') != d.parent) {
-      $('[data-id=' + d.uuid + ']').remove()
-      instance_add(iname,d.uuid,d.url,d.name,d.state,d.author,0,0,d.time,d.parent)
-    } else {
-      instance_upd(d.uuid,d.name,d.state,d.author,0,0,d.time,d.parent)
+      instance_place(iname,d.uuid,d.parent)
+      instances_striping(iname)
     }
+    instance_upd(d.uuid,d.name,d.state,d.author,0,0,d.time,d.parent)
+  }
+}
+
+function instance_place(iname,uuid,parent) {
+  const sub = $('tr.sub[data-id=' + uuid + ']')
+  const text = $('tr.text[data-id=' + uuid + ']')
+  const siblings = $('tr.sub[data-id="' + parent + '"] > td > table')
+  sub.attr('data-parent',parent)
+  if (siblings.length == 0) {
+    $('#instances_' + iname).append(text,sub)
+  } else {
+    siblings.append(text,sub)
   }
 }
 
@@ -122,11 +126,9 @@ function instance_add(iname,uuid,url,name,state,author,cpu,mem,time,parent) {
   $('.cpu',inode).text(cpu.sprintf('%05.2f'))
   $('.mem',inode).text(mem.sprintf('%05.2f'))
   $('.time',inode).text((new Date(time * 1000)).strftime("%H:%M:%S (%b-%d)"))
-  if (parent == "") {
-    $('#instances_' + iname).append(inode)
-  } else {
-    $('#' + parent + ' > td > table').append(inode)
-  }
+  $('#instances_' + iname).append(inode)
+  instance_place(iname,uuid,parent)
+  $('tr.sub[data-parent=' + uuid + ']').each((i,e)=>{ instance_place(iname,$(e).attr('data-id'),uuid) })
   instances_striping(iname)
 }
 
@@ -148,16 +150,31 @@ function instances_init(ename) {
   let inode = document.importNode($("#stats_instances")[0].content,true);
   $('.stats_title',inode).text($('.stats_title',inode).text() + ename)
   $('table',inode).attr('id','instances_'+iname)
+  $('table',inode).attr('data-engine',ename)
   $('#instances').append(inode)
+  instances_load(ename)
+}
+
+function instances_load(ename) {
+  const iname = ename.replace(/[^a-z0-9A-Z]/g,'-').replace(/-$/,'')
+  instances_loading[iname] = []
   $.ajax({
     type: "GET",
     url: 'server/dash/instances',
     data: { engine: ename },
     success: (result) => {
+      $('#instances_' + iname).empty()
       $('instance',result).each(async (i,ele)=>{
         const e = $(ele);
         setTimeout(()=>{instance_add(iname,e.attr('uuid'),e.attr('url'),e.attr('name'),e.attr('state'),e.attr('author'),e.attr('cpu'),e.attr('mem'),e.attr('time'),e.attr('parent'))},0)
       })
+    },
+    complete: () => {
+      setTimeout(()=>{
+        const events = instances_loading[iname] || []
+        delete instances_loading[iname]
+        events.forEach(instance_change)
+      },0)
     }
   })
 }
@@ -179,6 +196,8 @@ function stats_init() {
   let count = {};
   es.onopen = function() {
     console.log('stats open');
+    $('#instances table[data-engine]').each((i,e)=>{ instances_load($(e).attr('data-engine')) })
+    $('#resources .stats_text[data-engine]').each((i,e)=>{ resource_update($(e).attr('data-engine')) })
   };
   es.onmessage = function(e) {
     let data = JSON.parse(e.data)
@@ -200,7 +219,9 @@ function stats_init() {
       if ($('#resources').length > 0) {
         resource_update(data.engine)
       }
-      if ($('#instances').length > 0) {
+      if (instances_loading[iname]) {
+        instances_loading[iname].push(data)
+      } else if ($('#instances').length > 0) {
         instance_change(data)
       }
     } else if (data.topic == "status" && data.event == "resource_utilization") {
