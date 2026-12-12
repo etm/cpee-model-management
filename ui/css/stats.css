@@ -12,11 +12,15 @@
   border-bottom: 0.1em solid var(--x-ui-border-color);
 }
 
-.instances .text {
-  white-space: nowrap;
+.instances {
+  width: fit-content;
 }
-.instances .text > td {
-  display: inline-block;
+.instances .instance > .text {
+  display: flex;
+  padding: 0.1em 0;
+}
+.instances .text > div {
+  flex: none;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -26,6 +30,15 @@
 
 .instances .name {
   width: 12em;
+}
+.instances .num {
+  width: 4em;
+  font-variant-numeric: tabular-nums;
+}
+.instances .mem {
+  width: 4em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .instances .state {
   width: 7em
@@ -37,15 +50,10 @@
   width: 12em
 }
 
-.instances tr.sub, .instances tr.sub > td {
-  margin:0;
-  padding:0;
-}
-
-.instances .sub table {
+.instances .sub {
   margin-left: 0.8em;
 }
-.instances .sub table > tr.text > td:first-child::before {
+.instances .sub > .instance > .text > .name::before {
   font-family: uidash-icons !important;
   font-style: normal;
   font-weight: normal !important;
@@ -59,7 +67,7 @@
   margin-right: 0.5em;
 }
 
-.instances tr.text.even td {
+.instances .text.even {
   background-color: var(--x-ui-content-light-background);
 }
 
@@ -74,19 +82,18 @@
   #resources table {
     margin-left: 0;
   }
-  .instances, .instances .sub > td > table {
-    width: 100%;
+  .instances {
+    width: auto;
   }
-  .instances .text {
-    display: flex;
+  .instances .instance > .text {
     flex-wrap: wrap;
     padding: 0.4em 0;
   }
-  .instances tr.text.even {
-    background-color: var(--x-ui-content-light-background);
-  }
-  .instances .name {
+  .instances .text > .name {
     flex: 1 1 60%;
+    width: auto;
+  }
+  .instances .num {
     width: auto;
   }
   .instances .author {

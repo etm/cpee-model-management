@@ -52,20 +52,20 @@
     </p>
     <template id="stats_instances">
       <h1 class="stats_title">Engine: </h1>
-      <table class='instances'></table>
+      <div class='instances'></div>
     </template>
     <template id="stats_instance">
-      <tr class="text">
-        <td class="name"><a href='' target='_blank'><em>no name</em></a></td>
-        <td class="num">(<span></span>)</td>
-        <td class="state"><span class='value'></span> <span class='abandon'>[<a href='#' title='abandon'>a</a>]</span></td>
-        <td class="author"><em>unknown</em></td>
-        <td class="mem"></em></td>
-        <td class="time"></em></td>
-      </tr>
-      <tr class="sub">
-        <td colspan="6"><table></table></td>
-      </tr>
+      <div class="instance">
+        <div class="text">
+          <div class="name"><a href='' target='_blank'><em>no name</em></a></div>
+          <div class="num">(<span></span>)</div>
+          <div class="state"><span class='value'></span> <span class='abandon'>[<a href='#' title='abandon'>a</a>]</span></div>
+          <div class="author"><em>unknown</em></div>
+          <div class="mem"></div>
+          <div class="time"></div>
+        </div>
+        <div class="sub"></div>
+      </div>
     </template>
     <div id='instances'></div>
   </body>

@@ -61,16 +61,16 @@ function instance_change(d) {
   const ename = d.engine
   const iname = d.engine.replace(/[^a-z0-9A-Z]/g,'-').replace(/-$/,'')
 
+  const node = $('.instance[data-id=' + d.uuid + ']')
+
   if (d.state == 'abandoned' || d.state == 'finished' || d.state == 'purged') {
-    if ($('tr.sub[data-id=' + d.uuid + '] > td > table > tr').length > 0) {
-      $('tr.text[data-id=' + d.uuid + ']').replaceWith($('tr.sub[data-id=' + d.uuid + '] > td > table > tr'))
-    }
-    $('[data-id=' + d.uuid + ']').remove()
+    node.before(node.find('> .sub > .instance'))
+    node.remove()
     instances_striping(iname)
-  } else if ($('tr.sub[data-id=' + d.uuid + ']').length == 0) {
+  } else if (node.length == 0) {
     instance_add(iname,d.uuid,d.url,d.name,d.state,d.author,0,0,d.time,d.parent)
   } else {
-    if ($('tr.sub[data-id=' + d.uuid + ']').attr('data-parent') != d.parent) {
+    if (node.attr('data-parent') != d.parent) {
       instance_place(iname,d.uuid,d.parent)
       instances_striping(iname)
     }
@@ -79,41 +79,41 @@ function instance_change(d) {
 }
 
 function instance_place(iname,uuid,parent) {
-  const sub = $('tr.sub[data-id=' + uuid + ']')
-  const text = $('tr.text[data-id=' + uuid + ']')
-  const siblings = $('tr.sub[data-id="' + parent + '"] > td > table')
-  sub.attr('data-parent',parent)
+  const node = $('.instance[data-id=' + uuid + ']')
+  const siblings = $('.instance[data-id="' + parent + '"] > .sub')
+  node.attr('data-parent',parent)
   if (siblings.length == 0) {
-    $('#instances_' + iname).append(text,sub)
+    $('#instances_' + iname).append(node)
   } else {
-    siblings.append(text,sub)
+    siblings.append(node)
   }
 }
 
 function instance_upd(uuid,name,state,author,cpu,mem,time,parent) {
+  const text = $('.instance[data-id=' + uuid + '] > .text')
   if (name != "") {
-    $('[data-id=' + uuid + '] > .name a').text(name)
-    $('[data-id=' + uuid + '] > .name a').attr('title',name)
+    $('.name a',text).text(name)
+    $('.name a',text).attr('title',name)
   }
-  $('[data-id=' + uuid + '] > .state span.value').text(state)
-  $('[data-id=' + uuid + '] > .state').attr('data-state',state)
+  $('.state span.value',text).text(state)
+  $('.state',text).attr('data-state',state)
   if (author != "") {
-    $('[data-id=' + uuid + '] > .author').text(author)
+    $('.author',text).text(author)
   }
-  $('[data-id=' + uuid + '] > .time').text((new Date(time * 1000)).strftime("%H:%M:%S (%b-%d)"))
+  $('.time',text).text((new Date(time * 1000)).strftime("%H:%M:%S (%b-%d)"))
   instance_res(uuid,cpu,mem)
 }
 function instance_res(uuid,cpu,mem) {
-  $('[data-id=' + uuid + '] > .cpu').text(cpu.sprintf('%05.2f'))
-  $('[data-id=' + uuid + '] > .mem').text(mem.sprintf('%05.2f'))
+  const text = $('.instance[data-id=' + uuid + '] > .text')
+  $('.cpu',text).text(cpu.sprintf('%05.2f'))
+  $('.mem',text).text(mem.sprintf('%05.2f'))
 }
 function instance_add(iname,uuid,url,name,state,author,cpu,mem,time,parent) {
   let inode = document.importNode($("#stats_instance")[0].content,true);
-  $('.sub',inode).attr('id',uuid)
-  $('.sub',inode).attr('data-id',uuid)
-  $('.sub',inode).attr('data-parent',parent)
-  $('.text',inode).attr('data-id',uuid)
-  $('.text',inode).attr('data-url',url)
+  $('.instance',inode).attr('id',uuid)
+  $('.instance',inode).attr('data-id',uuid)
+  $('.instance',inode).attr('data-parent',parent)
+  $('.instance',inode).attr('data-url',url)
   $('.name a',inode).attr('href','server/dash/show?url=' + url)
   $('.num span',inode).text(url.split(/[\\/]/).pop())
   if (name != "") {
@@ -130,14 +130,14 @@ function instance_add(iname,uuid,url,name,state,author,cpu,mem,time,parent) {
   $('.time',inode).text((new Date(time * 1000)).strftime("%H:%M:%S (%b-%d)"))
   $('#instances_' + iname).append(inode)
   instance_place(iname,uuid,parent)
-  $('tr.sub[data-parent=' + uuid + ']').each((i,e)=>{ instance_place(iname,$(e).attr('data-id'),uuid) })
+  $('.instance[data-parent=' + uuid + ']').each((i,e)=>{ instance_place(iname,$(e).attr('data-id'),uuid) })
   instances_striping(iname)
 }
 
 function instances_striping(iname) {
   let even = true
-  $('#instances_' + iname + ' tr.text').removeClass('even')
-  $('#instances_' + iname + ' tr.text').each((i,e)=>{
+  $('#instances_' + iname + ' .text').removeClass('even')
+  $('#instances_' + iname + ' .text').each((i,e)=>{
     if (even) {
       $(e).addClass('even')
     }
@@ -151,8 +151,8 @@ function instances_init(ename) {
   const iname = ename.replace(/[^a-z0-9A-Z]/g,'-').replace(/-$/,'')
   let inode = document.importNode($("#stats_instances")[0].content,true);
   $('.stats_title',inode).text($('.stats_title',inode).text() + ename)
-  $('table',inode).attr('id','instances_'+iname)
-  $('table',inode).attr('data-engine',ename)
+  $('.instances',inode).attr('id','instances_'+iname)
+  $('.instances',inode).attr('data-engine',ename)
   $('#instances').append(inode)
   instances_load(ename)
 }
@@ -198,7 +198,7 @@ function stats_init() {
   let count = {};
   es.onopen = function() {
     console.log('stats open');
-    $('#instances table[data-engine]').each((i,e)=>{ instances_load($(e).attr('data-engine')) })
+    $('#instances .instances[data-engine]').each((i,e)=>{ instances_load($(e).attr('data-engine')) })
     $('#resources .stats_text[data-engine]').each((i,e)=>{ resource_update($(e).attr('data-engine')) })
   };
   es.onmessage = function(e) {
