@@ -94,7 +94,7 @@
     width: auto;
   }
   .instances .num {
-    width: auto;
+    width: 5em;
   }
   .instances .author {
     display: none;
