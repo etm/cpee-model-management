@@ -1,8 +1,25 @@
 var value_count = 100
 var instances_loading = {}
 var resource_times = {}
+var resource_update_interval = 1000
+var resource_updates = {}
 
+// at most one request per engine and interval; calls in between lead to one more request at the end of the interval
 function resource_update(ename) {
+  if (resource_updates[ename]) {
+    resource_updates[ename].again = true
+    return
+  }
+  resource_updates[ename] = { again: false }
+  setTimeout(()=>{
+    const again = resource_updates[ename].again
+    delete resource_updates[ename]
+    if (again) { resource_update(ename) }
+  },resource_update_interval)
+  resource_load(ename)
+}
+
+function resource_load(ename) {
   var iname = ename.replace(/[^a-z0-9A-Z]/g,'-').replace(/-$/,'')
   $.get('server/dash/stats/',{ engine: ename },function(data){
     $('#resource_utilization_text_' + iname + ' .total_created').text(data.total_created)

@@ -824,19 +824,10 @@ module CPEE
         redis = @a[0]
         engine = @p[0].value
         doc = XML::Smart.string('<instances/>')
-        redis.lrange(File.join(engine,'instances'),0,-1).each do |i|
-          prefix = File.join(engine,i.to_s)
-          url, author, path, name, state, cpu, mem, parent,time = redis.mget(
-            File.join(prefix,'instance-url'),
-            File.join(prefix,'author'),
-            File.join(prefix,'path'),
-            File.join(prefix,'name'),
-            File.join(prefix,'state'),
-            File.join(prefix,'cpu'),
-            File.join(prefix,'mem'),
-            File.join(prefix,'parent'),
-            File.join(prefix,'time')
-          )
+        fields = %w{instance-url author path name state cpu mem parent time}
+        instances = redis.lrange(File.join(engine,'instances'),0,-1)
+        values = instances.empty? ? [] : redis.mget(instances.flat_map{ |i| fields.map{ |f| File.join(engine,i,f) } })
+        instances.zip(values.each_slice(fields.length)) do |i,(url,author,path,name,state,cpu,mem,parent,time)|
           doc.root.add('instance', :uuid => i, :url => url, :author => author, :path => path, :name => name, :state => state, :cpu => cpu, :mem => mem, :parent => parent, :time => time)
         end
         Riddl::Parameter::Complex.new('tree','text/xml',doc.to_s)
