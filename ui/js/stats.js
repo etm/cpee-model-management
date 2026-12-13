@@ -1,5 +1,6 @@
 var value_count = 100
 var instances_loading = {}
+var instances_stripes = {}
 var resource_times = {}
 var resource_update_interval = 1000
 var resource_updates = {}
@@ -158,7 +159,17 @@ function instance_add(iname,uuid,url,name,state,author,cpu,mem,time,parent) {
   instances_striping(iname)
 }
 
+// at most once per animation frame, no matter how many instances change in between
 function instances_striping(iname) {
+  if (instances_stripes[iname]) { return }
+  instances_stripes[iname] = true
+  requestAnimationFrame(()=>{
+    delete instances_stripes[iname]
+    instances_stripe(iname)
+  })
+}
+
+function instances_stripe(iname) {
   let even = true
   $('#instances_' + iname + ' .text').removeClass('even')
   $('#instances_' + iname + ' .text').each((i,e)=>{
