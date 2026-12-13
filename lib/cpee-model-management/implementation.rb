@@ -822,7 +822,17 @@ module CPEE
     class InstancesGet < Riddl::Implementation #{{{
       def response
         redis = @a[0]
+        cache = @a[1]
         engine = @p[0].value
+        cache.delete_if { |_,(created,_)| Time.now - created >= 1 }
+        unless cache[engine]
+          xml = list(redis,engine)
+          cache[engine] = [Time.now,xml]
+        end
+        Riddl::Parameter::Complex.new('tree','text/xml',cache[engine][1])
+      end
+
+      def list(redis,engine)
         doc = XML::Smart.string('<instances/>')
         fields = %w{instance-url author path name state cpu mem parent time}
         instances = redis.lrange(File.join(engine,'instances'),0,-1)
@@ -830,8 +840,9 @@ module CPEE
         instances.zip(values.each_slice(fields.length)) do |i,(url,author,path,name,state,cpu,mem,parent,time)|
           doc.root.add('instance', :uuid => i, :url => url, :author => author, :path => path, :name => name, :state => state, :cpu => cpu, :mem => mem, :parent => parent, :time => time)
         end
-        Riddl::Parameter::Complex.new('tree','text/xml',doc.to_s)
+        doc.to_s
       end
+      private :list
     end #}}}
     class InstanceGet < Riddl::Implementation #{{{
       def response
@@ -882,6 +893,7 @@ module CPEE
     def self::implementation(opts)
       opts[:management_receivers] = []
       opts[:stat_receivers] = []
+      opts[:instances_cache] = {}
 
       opts[:workers] = 1
 
@@ -983,7 +995,7 @@ module CPEE
               run StatSend, opts[:stat_receivers] if sse
             end
             on resource 'instances' do
-              run InstancesGet, opts[:redis] if get 'engine'
+              run InstancesGet, opts[:redis], opts[:instances_cache] if get 'engine'
               on resource do
                 run InstanceGet, opts[:redis] if get 'engine'
               end
