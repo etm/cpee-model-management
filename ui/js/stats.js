@@ -88,8 +88,8 @@ function instance_change(d) {
   const node = $('.instance[data-id=' + d.uuid + ']')
 
   if (d.state == 'abandoned' || d.state == 'finished' || d.state == 'purged') {
-    node.before(node.find('> .sub > .instance'))
     node.remove()
+    instance_tree(d.uuid).each((i,e)=>{ instance_path(e,$(e).attr('data-path').split(' ').filter((p)=>{ return p != d.uuid })) })
   } else if (node.length == 0) {
     instance_add(iname,d.uuid,d.url,d.name,d.state,d.author,0,0,d.time,d.parent)
   } else {
@@ -100,14 +100,30 @@ function instance_change(d) {
   }
 }
 
+// the tree is a flat list, data-path has the ids of all ancestors and the instance itself
+function instance_path(ele,path) {
+  $(ele).attr('data-path',path.join(' '))
+  ele.style.setProperty('--depth',path.length - 1)
+}
+
+// the instance and all its descendants
+function instance_tree(uuid) {
+  return $('.instance[data-path~="' + uuid + '"]')
+}
+
 function instance_place(iname,uuid,parent) {
-  const node = $('.instance[data-id=' + uuid + ']')
-  const siblings = $('.instance[data-id="' + parent + '"] > .sub')
-  node.attr('data-parent',parent)
-  if (siblings.length == 0) {
-    $('#instances_' + iname).append(node)
+  $('.instance[data-id=' + uuid + ']').attr('data-parent',parent)
+  const tree = instance_tree(uuid).detach()
+  const ppath = $('.instance[data-id="' + parent + '"]').attr('data-path')
+  const ancestors = ppath ? ppath.split(' ') : []
+  tree.each((i,e)=>{
+    const path = $(e).attr('data-path').split(' ')
+    instance_path(e,ancestors.concat(path.slice(path.indexOf(uuid))))
+  })
+  if (ppath) {
+    instance_tree(parent).last().after(tree)
   } else {
-    siblings.append(node)
+    $('#instances_' + iname).append(tree)
   }
 }
 
@@ -135,6 +151,7 @@ function instance_add(iname,uuid,url,name,state,author,cpu,mem,time,parent) {
   $('.instance',inode).attr('id',uuid)
   $('.instance',inode).attr('data-id',uuid)
   $('.instance',inode).attr('data-parent',parent)
+  $('.instance',inode).attr('data-path',uuid)
   $('.instance',inode).attr('data-url',url)
   $('.name a',inode).attr('href','server/dash/show?url=' + url)
   $('.num span',inode).text(url.split(/[\\/]/).pop())

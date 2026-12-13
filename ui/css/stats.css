@@ -12,20 +12,18 @@
   border-bottom: 0.1em solid var(--x-ui-border-color);
 }
 
-/* the stripes are the background of the whole (nested) list, so all rows need the same height */
 .instances {
-  --row: round(1.6em, 1px);
   width: fit-content;
-  background: repeating-linear-gradient(
-    var(--x-ui-content-light-background) 0 var(--row),
-    transparent var(--row) calc(2 * var(--row))
-  );
+}
+.instances .instance {
+  padding-left: calc(var(--depth, 0) * 0.8em);
+}
+.instances .instance:nth-child(odd) {
+  background-color: var(--x-ui-content-light-background);
 }
 .instances .instance > .text {
   display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  height: var(--row);
+  padding: 0.1em 0;
 }
 .instances .text > div {
   flex: none;
@@ -58,10 +56,7 @@
   width: 12em
 }
 
-.instances .sub {
-  margin-left: 0.8em;
-}
-.instances .sub > .instance > .text > .name::before {
+.instances .instance[data-path*=" "] > .text > .name::before {
   font-family: uidash-icons !important;
   font-style: normal;
   font-weight: normal !important;
@@ -98,16 +93,12 @@
     flex: 0 0 100%;
     box-sizing: border-box;
   }
-  /* rows wrap and differ in height: lines instead of stripes */
   .instances {
     width: auto;
-    background: none;
   }
   .instances .instance > .text {
     flex-wrap: wrap;
-    height: auto;
     padding: 0.4em 0;
-    border-bottom: 1px solid var(--x-ui-border-color);
   }
   .instances .text > .name {
     flex: 1 1 60%;
