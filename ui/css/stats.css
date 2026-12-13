@@ -12,12 +12,20 @@
   border-bottom: 0.1em solid var(--x-ui-border-color);
 }
 
+/* the stripes are the background of the whole (nested) list, so all rows need the same height */
 .instances {
+  --row: round(1.6em, 1px);
   width: fit-content;
+  background: repeating-linear-gradient(
+    var(--x-ui-content-light-background) 0 var(--row),
+    transparent var(--row) calc(2 * var(--row))
+  );
 }
 .instances .instance > .text {
   display: flex;
-  padding: 0.1em 0;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--row);
 }
 .instances .text > div {
   flex: none;
@@ -67,10 +75,6 @@
   margin-right: 0.5em;
 }
 
-.instances .text.even {
-  background-color: var(--x-ui-content-light-background);
-}
-
 .stats_title {
   overflow-wrap: anywhere;
 }
@@ -94,12 +98,16 @@
     flex: 0 0 100%;
     box-sizing: border-box;
   }
+  /* rows wrap and differ in height: lines instead of stripes */
   .instances {
     width: auto;
+    background: none;
   }
   .instances .instance > .text {
     flex-wrap: wrap;
+    height: auto;
     padding: 0.4em 0;
+    border-bottom: 1px solid var(--x-ui-border-color);
   }
   .instances .text > .name {
     flex: 1 1 60%;

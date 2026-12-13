@@ -1,6 +1,5 @@
 var value_count = 100
 var instances_loading = {}
-var instances_stripes = {}
 var resource_times = {}
 var resource_update_interval = 1000
 var resource_updates = {}
@@ -91,13 +90,11 @@ function instance_change(d) {
   if (d.state == 'abandoned' || d.state == 'finished' || d.state == 'purged') {
     node.before(node.find('> .sub > .instance'))
     node.remove()
-    instances_striping(iname)
   } else if (node.length == 0) {
     instance_add(iname,d.uuid,d.url,d.name,d.state,d.author,0,0,d.time,d.parent)
   } else {
     if (node.attr('data-parent') != d.parent) {
       instance_place(iname,d.uuid,d.parent)
-      instances_striping(iname)
     }
     instance_upd(d.uuid,d.name,d.state,d.author,0,0,d.time,d.parent)
   }
@@ -156,28 +153,6 @@ function instance_add(iname,uuid,url,name,state,author,cpu,mem,time,parent) {
   $('#instances_' + iname).append(inode)
   instance_place(iname,uuid,parent)
   $('.instance[data-parent=' + uuid + ']').each((i,e)=>{ instance_place(iname,$(e).attr('data-id'),uuid) })
-  instances_striping(iname)
-}
-
-// at most once per animation frame, no matter how many instances change in between
-function instances_striping(iname) {
-  if (instances_stripes[iname]) { return }
-  instances_stripes[iname] = true
-  requestAnimationFrame(()=>{
-    delete instances_stripes[iname]
-    instances_stripe(iname)
-  })
-}
-
-function instances_stripe(iname) {
-  let even = true
-  $('#instances_' + iname + ' .text').removeClass('even')
-  $('#instances_' + iname + ' .text').each((i,e)=>{
-    if (even) {
-      $(e).addClass('even')
-    }
-    even = (even == true ? false : true)
-  })
 }
 
 function timer(ms) { return new Promise(res => setTimeout(res, ms)); }
