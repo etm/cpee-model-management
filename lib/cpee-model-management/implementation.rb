@@ -139,11 +139,11 @@ module CPEE
         stage << views[stage[0]] if views && views[stage[0]]
 
         names = Dir.glob(File.join(models,where,'*.dir')).map do |f|
-          attrs = JSON::load File.open(f + '.attrs')
+          attrs = JSON::load File.open(f + '.attrs') rescue {}
           { :type => :dir, :name => File.basename(f), :creator => attrs['creator'], :date => File.mtime(f).xmlschema }
         end.compact.uniq.sort_by{ |e| e[:name] } + Dir.glob(File.join(models,where,'*.xml')).map do |f|
-          attrs = JSON::load File.open(f + '.attrs')
-          fstage = attrs['design_stage'] rescue default_view
+          attrs = JSON::load File.open(f + '.attrs') rescue {}
+          fstage = attrs['design_stage'] || default_view
           { :type => :file, :name => File.basename(f), :creator => attrs['creator'], :author => attrs['author'], :guarded => attrs['guarded'], :guarded_id => attrs['guarded_id'], :stage => fstage, :date => File.mtime(f).xmlschema } if stage.include?(fstage)
         end.compact.uniq.sort_by{ |e| e[:name] }
 
@@ -163,11 +163,11 @@ module CPEE
         stage << views[stage[0]] if views && views[stage[0]]
 
         names = Dir.glob(File.join(models,'*.dir/*.xml')).map do |f|
-          attrs = JSON::load File.open(f + '.attrs')
+          attrs = JSON::load File.open(f + '.attrs') rescue {}
           { :type => :file, :name => File.join(File.basename(File.dirname(f)),File.basename(f)), :creator => attrs['creator'], :date => File.mtime(f).xmlschema }
         end.compact.uniq.sort_by{ |e| e[:name] } + Dir.glob(File.join(models,'*.xml')).map do |f|
-          attrs = JSON::load File.open(f + '.attrs')
-          fstage = attrs['design_stage'] rescue default_view
+          attrs = JSON::load File.open(f + '.attrs') rescue {}
+          fstage = attrs['design_stage'] || default_view
           { :type => :file, :name => File.basename(f), :creator => attrs['creator'], :author => attrs['author'], :guarded => attrs['guarded'], :guarded_id => attrs['guarded_id'], :stage => fstage, :date => File.mtime(f).xmlschema } if stage.include?(fstage)
         end.compact.uniq.sort_by{ |e| e[:name] }
 
