@@ -4,6 +4,7 @@ var selections = [];
 var updating = false;
 var updating_counter = 0;
 var fingerprint = "";
+var es_lost = false;
 
 function copy_all() {
   selections.forEach((name) => {
@@ -147,12 +148,17 @@ function moma_init() {
   var es = new EventSource('server/management/');
   es.onopen = function() {
     console.log('design open');
+    if (es_lost) {
+      es_lost = false;
+      paint(gdir,gstage,false);
+    }
   };
   es.onmessage = function(e) {
     paint(gdir,gstage);
   };
   es.onerror = function() {
     console.log('design error');
+    es_lost = true;
     setTimeout(function(){ if (es.readyState == 2) { moma_init() } }, 5000);
   };
 }
@@ -230,6 +236,8 @@ function paint(pdir,gstage,statesave=true) {
         });
         $('#models tbody').append(tempcont);
       }
+    },
+    complete: function() {
       updating = false;
     }
   });
