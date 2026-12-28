@@ -35,7 +35,7 @@ module CPEE
     def self::git_commit(models,files,author) #{{{
       # commits files and their companions (also when moved or deleted) in the
       # background, each in the repository it is in, if any. No shell: the
-      # author comes from the DN header
+      # author comes from the X-Name and X-User headers
       paths = files.compact.map do |f|
         abs = File.join(File.realpath(File.dirname(File.join(models,f))),File.basename(f))
         [abs, abs + '.active', abs + '.active-uuid', abs + '.attrs']
@@ -90,19 +90,23 @@ module CPEE
       puts "➡ Models directory #{root} is now a git repository"
     end #}}}
 
-    def self::op(author,op,models,new,old=nil) #{{{
+    def self::op(h,op,models,new,old=nil) #{{{
       case op
         when 'mv'; fs_mv(models,old,new)
         when 'rm'; fs_rm(models,new)
         when 'shift'; fs_shift(models,new)
       end
+      author = get_author(h)
+      author += " <#{h['X_USER']}>" if h['X_USER'] && h['X_USER'] != author # names are not unique
       git_commit models, [new, old], author
     end #}}}
-    def self::get_dn(dn) #{{{
-      if dn
-        dn.split(',').map{ |e| e.split('=',2) }.to_h
+    def self::get_author(h) #{{{
+      # the logged in user, nginx sets the headers (cpee-auth). X-Name is
+      # urlencoded, and missing for users without a name
+      if h['X_NAME']
+        Riddl::Protocols::Utils::unescape(h['X_NAME'].dup)
       else
-        { 'GN' => 'Christine', 'SN' => 'Ashcreek' }
+        h['X_USER'] || 'Christine Ashcreek'
       end
     end #}}}
     def self::notify(conns,op,models,f,default,s=nil) #{{{
@@ -241,8 +245,7 @@ module CPEE
         nstage = themes.keys.include?(@p[0]&.value) ? @p[0].value : default_view
         fname  = File.join(models,where,name + '.xml')
 
-        dn = CPEE::ModelManagement::get_dn @h['DN']
-        author = dn['GN'] + ' ' + dn['SN']
+        author = CPEE::ModelManagement::get_author @h
 
         attrs = {}
         XML::Smart::modify(fname) do |doc|
@@ -262,7 +265,7 @@ module CPEE
         end
         File.write(fname + '.attrs',JSON::pretty_generate(attrs))
 
-        CPEE::ModelManagement::op author, 'shift', models, File.join('.', where, name + '.xml'), File.join('.', where, name + '.xml')
+        CPEE::ModelManagement::op @h, 'shift', models, File.join('.', where, name + '.xml'), File.join('.', where, name + '.xml')
         CPEE::ModelManagement::notify conns, 'shift', models, fname, default_view, fname
         nil
       end
@@ -284,8 +287,7 @@ module CPEE
           fnname = File.join(models,where,nname + counter.to_s + '.xml')
         end
 
-        dn = CPEE::ModelManagement::get_dn @h['DN']
-        author = dn['GN'] + ' ' + dn['SN']
+        author = CPEE::ModelManagement::get_author @h
 
         attrs = {}
         XML::Smart::modify(fname) do |doc|
@@ -302,7 +304,7 @@ module CPEE
         end
         File.write(fname + '.attrs',JSON::pretty_generate(attrs))
 
-        CPEE::ModelManagement::op author, 'mv', models, File.join('.', where, File.basename(fnname)), File.join('.', where, name + '.xml')
+        CPEE::ModelManagement::op @h, 'mv', models, File.join('.', where, File.basename(fnname)), File.join('.', where, name + '.xml')
         CPEE::ModelManagement::notify conns, 'rename', models, fnname, default_view, fname
         nil
       end
@@ -323,8 +325,7 @@ module CPEE
           fnname = File.join(models,nname + counter.to_s + '.dir')
         end
 
-        dn = CPEE::ModelManagement::get_dn @h['DN']
-        author = dn['GN'] + ' ' + dn['SN']
+        author = CPEE::ModelManagement::get_author @h
 
         attrs = JSON::load File.open(fname + '.attrs')
         attrs['author'] = author
@@ -343,7 +344,7 @@ module CPEE
           File.write(f + '.attrs',JSON::pretty_generate(attrs))
         end
 
-        CPEE::ModelManagement::op author, 'mv', models, File.join('.', where, File.basename(fnname)), File.join('.', name + '.dir')
+        CPEE::ModelManagement::op @h, 'mv', models, File.join('.', where, File.basename(fnname)), File.join('.', name + '.dir')
         CPEE::ModelManagement::notify conns, 'rename', models, fnname, default_view, fname
         nil
       end
@@ -364,8 +365,7 @@ module CPEE
           fname = File.join(models,where,name + counter.to_s + '.dir')
         end
 
-        dn = CPEE::ModelManagement::get_dn @h['DN']
-        creator = dn['GN'] + ' ' + dn['SN']
+        creator = CPEE::ModelManagement::get_author @h
 
         Dir.mkdir(fname)
         FileUtils.touch(File.join(fname,'.gitignore'))
@@ -375,7 +375,7 @@ module CPEE
         attrs['author'] = creator
         File.write(fname + '.attrs',JSON::pretty_generate(attrs))
 
-        CPEE::ModelManagement::op creator, 'add', models, name + '.dir'
+        CPEE::ModelManagement::op @h, 'add', models, name + '.dir'
         CPEE::ModelManagement::notify conns, 'create', models, fname, default_view
         nil
       end
@@ -414,8 +414,7 @@ module CPEE
           fname = File.join(models,where,name + counter.to_s + '.xml')
         end
 
-        dn = CPEE::ModelManagement::get_dn @h['DN']
-        creator = dn['GN'] + ' ' + dn['SN']
+        creator = CPEE::ModelManagement::get_author @h
         FileUtils.cp(source,fname)
         attrs = {}
         XML::Smart::modify(fname) do |doc|
@@ -446,7 +445,7 @@ module CPEE
         end
         File.write(fname + '.attrs',JSON::pretty_generate(attrs))
 
-        CPEE::ModelManagement::op creator, 'add', models, File.join('.', where, File.basename(fname))
+        CPEE::ModelManagement::op @h, 'add', models, File.join('.', where, File.basename(fname))
         CPEE::ModelManagement::notify conns, 'create', models, fname, default_view
         nil
       end
@@ -558,8 +557,6 @@ module CPEE
         to = @p[0].value
 
         fname = File.join(models,where,name + '.xml')
-        dn = CPEE::ModelManagement::get_dn @h['DN']
-        author = dn['GN'] + ' ' + dn['SN']
         if !File.exist?(File.join(models,to,name + '.xml'))
           attrs = {}
           XML::Smart::modify(fname) do |doc|
@@ -573,7 +570,7 @@ module CPEE
           end
           File.write(fname + '.attrs',JSON::pretty_generate(attrs))
 
-          CPEE::ModelManagement::op author, 'mv', models, File.join('.', to, name + '.xml'), File.join('.', where, name + '.xml')
+          CPEE::ModelManagement::op @h, 'mv', models, File.join('.', to, name + '.xml'), File.join('.', where, name + '.xml')
           CPEE::ModelManagement::notify conns, 'move', models, File.join(models,to,name + '.xml'), default_view, fname
         end
       end
@@ -586,17 +583,16 @@ module CPEE
         default_view = @a[3]
         name  = File.basename(@r.last,'.xml')
         cont = @p[0].value.read
-        dn = CPEE::ModelManagement::get_dn @h['DN']
 
         fname = File.join(models,where,name + '.xml')
 
         if File.exist?(fname)
-          author = dn['GN'] + ' ' + dn['SN']
+          author = CPEE::ModelManagement::get_author @h
           attrs = {}
           XML::Smart.string(cont) do |doc|
             doc.register_namespace 'p', 'http://cpee.org/ns/properties/2.0'
             doc.find('/p:testset/p:attributes/p:author').each do |ele|
-              ele.text = dn['GN'] + ' ' + dn['SN']
+              ele.text = author
             end
             if doc.find('/p:testset/p:attributes/p:design_stage').empty?
               doc.find('/p:testset/p:attributes').first.add('p:design_stage',default_view)
@@ -611,7 +607,7 @@ module CPEE
             File.write(fname,doc.to_s)
           end
           File.write(fname + '.attrs',JSON::pretty_generate(attrs))
-          CPEE::ModelManagement::op author, 'add', models, File.join('.', where, name + '.xml')
+          CPEE::ModelManagement::op @h, 'add', models, File.join('.', where, name + '.xml')
           CPEE::ModelManagement::notify conns, 'put', models, fname, default_view
         else
           @status = 400
@@ -627,10 +623,7 @@ module CPEE
         name  = File.basename(@r.last,'.xml')
         fname = File.join(models,where,name + '.xml')
 
-        dn     = CPEE::ModelManagement::get_dn @h['DN']
-        author = dn['GN'] + ' ' + dn['SN']
-
-        CPEE::ModelManagement::op author, 'rm', models, File.join('.', where, name + '.xml')
+        CPEE::ModelManagement::op @h, 'rm', models, File.join('.', where, name + '.xml')
         CPEE::ModelManagement::notify conns, 'delete', models, fname, default_view
       end
     end #}}}
@@ -643,10 +636,7 @@ module CPEE
         name  = File.basename(@r.last,'.dir')
         fname = File.join(models,where,name + '.dir')
 
-        dn     = CPEE::ModelManagement::get_dn @h['DN']
-        author = dn['GN'] + ' ' + dn['SN']
-
-        CPEE::ModelManagement::op author, 'rm', models, File.join(where,name + '.dir')
+        CPEE::ModelManagement::op @h, 'rm', models, File.join(where,name + '.dir')
         CPEE::ModelManagement::notify conns, 'delete', models, fname, default_view
       end
     end #}}}
