@@ -446,6 +446,15 @@ $(document).ready(function() {
           'params': [name,target]
         }
       );
+      menu['Operations'].push(
+        {
+          'label': 'Copy Model Url',
+          'function_call': () => navigator.clipboard.writeText(new URL('server/' + gdir + name,window.location.href).href),
+          'text_icon': '<i class="uidash-icon uidash-icon-link"></i>',
+          'type': undefined,
+          'params': []
+        }
+      );
     }
     if (is_model) {
       menu['Marking'] = [
