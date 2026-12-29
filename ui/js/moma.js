@@ -464,7 +464,7 @@ $(document).ready(function() {
       ];
     }
     if (is_model) {
-      menu['Marking for Move/Copy/Delete'] = [
+      menu['Move/Copy/Delete'] = [
         {
           'label': mark.hasClass('selected') ? 'Unmark' : 'Mark',
           'function_call': mark_it,
