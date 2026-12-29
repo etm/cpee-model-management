@@ -450,7 +450,7 @@ $(document).ready(function() {
         {
           'label': 'Copy Model Url',
           'function_call': () => navigator.clipboard.writeText(new URL('server/' + gdir + name,window.location.href).href),
-          'text_icon': '<i class="uidash-icon uidash-icon-link"></i>',
+          'text_icon': '<i class="uidash-icon uidash-icon-copy"></i>',
           'type': undefined,
           'params': []
         }
