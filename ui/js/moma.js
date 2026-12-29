@@ -446,16 +446,16 @@ $(document).ready(function() {
           'params': [name,target]
         }
       );
-      menu['Copying'] = [
+      menu['Copy Urls to Clipboard'] = [
         {
-          'label': 'Copy Model Url',
+          'label': 'Model Url',
           'function_call': () => navigator.clipboard.writeText(new URL('server/' + gdir + name,window.location.href).href),
           'text_icon': '<i class="uidash-icon uidash-icon-copy"></i>',
           'type': undefined,
           'params': []
         },
         {
-          'label': 'Copy Force Instance Url',
+          'label': 'Force Instance Url',
           'function_call': () => navigator.clipboard.writeText(new URL('server/' + gdir + name + '/open-new?stage=' + gstage,window.location.href).href),
           'text_icon': '<i class="uidash-icon uidash-icon-copy"></i>',
           'type': undefined,
@@ -464,7 +464,7 @@ $(document).ready(function() {
       ];
     }
     if (is_model) {
-      menu['Marking'] = [
+      menu['Marking for Move/Copy/Delete'] = [
         {
           'label': mark.hasClass('selected') ? 'Unmark' : 'Mark',
           'function_call': mark_it,
