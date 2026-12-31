@@ -31,6 +31,7 @@ module CPEE
   module ModelManagement
     SERVER = File.expand_path(File.join(__dir__,'implementation.xml'))
     GIT_LOCK = Mutex.new
+    GITIGNORE = "*.active\n*.active-uuid\n"
 
     def self::git_commit(models,files,author) #{{{
       # commits files and their companions (also when moved or deleted) in the
@@ -38,7 +39,7 @@ module CPEE
       # author comes from the X-Name and X-User headers
       paths = files.compact.map do |f|
         abs = File.join(File.realpath(File.dirname(File.join(models,f))),File.basename(f))
-        [abs, abs + '.active', abs + '.active-uuid', abs + '.attrs']
+        [abs, abs + '.attrs']
       end.flatten.uniq
       Thread.new do
         GIT_LOCK.synchronize do
@@ -85,6 +86,8 @@ module CPEE
       top, status = Open3.capture2e('git', 'rev-parse', '--show-toplevel', chdir: root)
       return if status.success? && top.strip == root
       Open3.capture2e('git', 'init', '-q', chdir: root)
+      ignore = File.join(root,'.gitignore')
+      File.write(ignore,GITIGNORE) unless File.exist?(ignore)
       Open3.capture2e('git', 'add', '-A', chdir: root)
       Open3.capture2e('git', '-c', 'user.name=Christine Ashcreek', '-c', 'user.email=dev@null.com', 'commit', '-q', '-m', 'initial', chdir: root)
       puts "➡ Models directory #{root} is now a git repository"
@@ -368,14 +371,14 @@ module CPEE
         creator = CPEE::ModelManagement::get_author @h
 
         Dir.mkdir(fname)
-        FileUtils.touch(File.join(fname,'.gitignore'))
+        File.write(File.join(fname,'.gitignore'),GITIGNORE)
 
         attrs = {}
         attrs['creator'] = creator
         attrs['author'] = creator
         File.write(fname + '.attrs',JSON::pretty_generate(attrs))
 
-        CPEE::ModelManagement::op @h, 'add', models, name + '.dir'
+        CPEE::ModelManagement::op @h, 'add', models, File.join('.', where, File.basename(fname))
         CPEE::ModelManagement::notify conns, 'create', models, fname, default_view
         nil
       end
